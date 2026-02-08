@@ -8,6 +8,7 @@ use rusqlite_migration::{HookError, M, Migrations};
 use tokio::sync::oneshot;
 
 use crate::crypto::{self, Password};
+use crate::db::read::AllListEntry;
 use crate::expiration::Expiration;
 use crate::id::Id;
 use read::{DatabaseEntry, ListEntry, Metadata};
@@ -86,6 +87,9 @@ enum Command {
     },
     NextUid {
         result: oneshot::Sender<Result<i64, Error>>,
+    },
+    AllList {
+        result: oneshot::Sender<Result<Vec<AllListEntry>, Error>>,
     },
     List {
         result: oneshot::Sender<Result<Vec<ListEntry>, Error>>,
@@ -280,6 +284,21 @@ pub mod read {
         pub is_expired: bool,
     }
 
+    /// A simple entry as read from the database for listing purposes.
+    #[derive(Debug)]
+    pub struct AllListEntry {
+        /// Identifier
+        pub id: Id,
+        /// Optional title
+        pub title: Option<String>,
+        /// Data: content string
+        pub data: Vec<u8>,
+        /// If entry is encrypted
+        pub is_encrypted: bool,
+        /// Expiration if set
+        pub expiration: Option<Expiration>,
+    }
+
     impl DatabaseEntry {
         pub async fn decrypt(
             self,
@@ -427,6 +446,11 @@ impl Handler {
                 Command::NextUid { result } => {
                     result
                         .send(self.next_uid())
+                        .map_err(|_| Error::ResultSendError)?;
+                }
+                Command::AllList { result } => {
+                    result
+                        .send(self.all_list())
                         .map_err(|_| Error::ResultSendError)?;
                 }
                 Command::List { result } => {
@@ -598,6 +622,34 @@ impl Handler {
         Ok(entries)
     }
 
+    fn all_list(&self) -> Result<Vec<AllListEntry>, Error> {
+        let entries = self
+            .conn
+            .prepare(
+                "SELECT id, title, data, nonce, CAST(ROUND((julianday(expires) - julianday('now')) * 86400) AS INTEGER) expires, uid FROM entries where expires is NULL or expires > datetime('now') ", // expires > datetime('now')
+            )?
+            .query_map([], |row| {
+                let expiration = row
+                    .get::<_, Option<i64>>(4)?
+                    .filter(|secs| *secs > 0)
+                    .and_then(|secs| u64::try_from(secs).ok())
+                    .map(|secs| Expiration {
+                        duration: Duration::from_secs(secs),
+                        default: false,
+                    });
+                Ok(AllListEntry {
+                    id: Id::from(row.get::<_, i64>(0)?),
+                    title: row.get(1)?,
+                    data: row.get(2)?,
+                    is_encrypted: row.get::<_, Option<Vec<u8>>>(3)?.is_some(),
+                    expiration,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
+
+        Ok(entries)
+    }
+
     fn purge(&self) -> Result<Vec<Id>, Error> {
         let ids = self
             .conn
@@ -709,6 +761,16 @@ impl Database {
         let (result, command_result) = oneshot::channel();
         self.sender
             .send(Command::NextUid { result })
+            .await
+            .map_err(|_| Error::SendError)?;
+        command_result.await?
+    }
+
+    /// List all entries for preview.
+    pub async fn all_list(&self) -> Result<Vec<AllListEntry>, Error> {
+        let (result, command_result) = oneshot::channel();
+        self.sender
+            .send(Command::AllList { result })
             .await
             .map_err(|_| Error::SendError)?;
         command_result.await?

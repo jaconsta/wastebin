@@ -324,6 +324,16 @@ td.line-number {
   display: block;
 }
 
+.list-separator {
+    border-bottom-color: color-mix(in srgb, var(--main-accent-color) 50%, transparent);
+    border-bottom-style: solid;
+    border-bottom-width: 1px;
+}
+
+.list-duration {
+  font-size: 0.8em;
+}
+
 @media screen and (max-width: 720px) {
   main {
     padding: 0.5em !important;

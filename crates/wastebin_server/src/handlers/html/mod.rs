@@ -1,5 +1,6 @@
 pub mod burn;
 pub mod index;
+pub mod list;
 pub mod paste;
 pub mod qr;
 

@@ -194,6 +194,7 @@ fn make_app(state: AppState, timeout: Duration, max_body_size: usize) -> Router 
         .route("/new", post(insert::form::post))
         .route("/qr/{id}", get(html::qr::get))
         .route("/burn/{id}", get(html::burn::get))
+        .route("/list/", get(html::list::list))
         .route(
             "/{id}",
             get(html::paste::get)

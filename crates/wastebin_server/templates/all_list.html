@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}
+    <div class="nav-title">All the small things</div>
+{% endblock %}
+
+{% block title_content %}: All of it.{% endblock %}
+
+{% block head %}
+<script defer src="{{ page.assets.paste_js.route() }}"></script>
+{% endblock %}
+
+{% block content %}
+  <div id="overlay">
+  <div>
+    oohh look here
+    {{html}}
+  </div>
+    <div id="overlay-content">
+      <table>
+        <tr>
+          <td><kbd>n</kbd></td>
+          <td>Go home</td>
+        </tr>
+        <tr>
+          <td><kbd>p</kbd></td>
+          <td>Go here</td>
+        </tr>
+        <tr>
+          <td><kbd>y</kbd></td>
+          <td>Copy URL</td>
+        </tr>
+        <tr>
+          <td><kbd>c</kbd></td>
+          <td>Copy content</td>
+        </tr>
+        <tr>
+          <td><kbd>d</kbd></td>
+          <td>Download</td>
+        </tr>
+        <tr>
+          <td><kbd>q</kbd></td>
+          <td>Show QR code</td>
+        </tr>
+        <tr>
+          <td><kbd>w</kbd></td>
+          <td>Toggle line wrapping</td>
+        </tr>
+        <tr>
+          <td><kbd>?</kbd></td>
+          <td>Toggle help</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+  {{ html|safe }}
+  {% if !is_available %}
+  <script defer src="{{ page.assets.burn_js.route()}}"></script>
+  {% endif %}
+{% endblock %}
